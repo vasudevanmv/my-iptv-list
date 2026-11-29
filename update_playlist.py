@@ -90,7 +90,7 @@ ALWAYS_KEEP = [
 # appears in your player (the "Category Name" from CATEGORY_RULES).
 # Note: dead channels in these categories will also stay in the playlist.
 ALWAYS_KEEP_CATEGORIES = [
-    "Malayalam",
+    # "Malayalam",
 ]
 
 OUTPUT_FILE = "merged_cleaned.m3u"
