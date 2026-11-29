@@ -31,6 +31,7 @@ ENG = f"{BASE}/languages/eng.m3u"
 MOVIES = f"{BASE}/categories/movies.m3u"
 NEWS = f"{BASE}/categories/news.m3u"
 DOCUMENTARY = f"{BASE}/categories/documentary.m3u"
+IND = f"{BASE}/countries/in.m3u"
 COUNTRY_INDEX = f"{BASE}/index.country.m3u"
 FREE_TV = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
 
@@ -55,10 +56,12 @@ FREE_TV = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
 # lists (Free-TV, country index) last.
 CATEGORY_RULES = [
     (MAL,         "Malayalam",   []),
-    (MOVIES,      "Movies",      []),
-    (NEWS,        "News",        [("in", ENG)]),
     (DOCUMENTARY, "Documentary", [("in", ENG)]),
-    (FREE_TV,     None,          []),
+    (NEWS,        "News",        [("in", ENG)]),
+    (MOVIES,      "Movies Eng",      [("in", ENG)]),
+    (MOVIES,      "Movies Ind",      [("in", IND)]),
+    (MOVIES,      "Movies Intl",      []),
+    (FREE_TV,     "Free TV",          []),
     (COUNTRY_INDEX, None,        []),
 ]
 
@@ -93,7 +96,7 @@ ALWAYS_KEEP_CATEGORIES = [
 OUTPUT_FILE = "merged_cleaned.m3u"
 MAX_WORKERS = 10          # streams tested at the same time (higher = faster)
 TIMEOUT_SECONDS = 8        # slower than this = treated as dead
-ATTEMPTS = 2              # tries per stream within one run
+ATTEMPTS = 1              # tries per stream within one run
 # Memory between runs: results are saved in STATE_FILE. A channel that
 # worked in an earlier run is only removed after it fails FAIL_LIMIT
 # runs in a row, so one bad moment (busy server, region block) does not
