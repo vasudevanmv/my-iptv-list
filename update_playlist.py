@@ -84,7 +84,7 @@ ALWAYS_KEEP = [
 
 OUTPUT_FILE = "merged_cleaned.m3u"
 MAX_WORKERS = 10          # streams tested at the same time (higher = faster)
-TIMEOUT_SECONDS = 6       # slower than this = treated as dead (poor channels dropped)
+TIMEOUT_SECONDS = 15       # slower than this = treated as dead (poor channels dropped)
 ATTEMPTS = 2              # set to 2 to give failing streams a second chance (slower)
 
 # ---------------------------------------------------------------------
