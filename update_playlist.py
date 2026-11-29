@@ -13,6 +13,7 @@ CATEGORY_RULES block below. See README.md for details.
 
 import os
 import re
+import json
 import sys
 import subprocess
 import concurrent.futures
@@ -91,8 +92,14 @@ ALWAYS_KEEP_CATEGORIES = [
 
 OUTPUT_FILE = "merged_cleaned.m3u"
 MAX_WORKERS = 10          # streams tested at the same time (higher = faster)
-TIMEOUT_SECONDS = 8       # slower than this = treated as dead (poor channels dropped)
-ATTEMPTS = 2              # set to 2 to give failing streams a second chance (slower)
+TIMEOUT_SECONDS = 8        # slower than this = treated as dead
+ATTEMPTS = 2              # tries per stream within one run
+# Memory between runs: results are saved in STATE_FILE. A channel that
+# worked in an earlier run is only removed after it fails FAIL_LIMIT
+# runs in a row, so one bad moment (busy server, region block) does not
+# drop it. A channel that has never worked is not added.
+STATE_FILE = "channel_status.json"
+FAIL_LIMIT = 3
 
 # ---------------------------------------------------------------------
 
@@ -238,7 +245,16 @@ def main():
     print(f"  Channels remaining after dedup: {len(deduped)}")
 
     print(f"\nStep 2: Checking which of {len(deduped)} streams are alive...")
-    alive_channels = []
+    # state[url] = {"fails": consecutive failed runs, "seen_alive": True/False}
+    state = {}
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                state = json.load(f)
+        except Exception:
+            print("  WARNING: could not read status file, starting fresh.")
+    new_state = {}
+    final_channels = []
     checked_count = 0
     total = len(deduped)
 
@@ -249,25 +265,48 @@ def main():
         return (extinf, url, check_stream_alive(url))
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-        for extinf, url, is_alive in executor.map(worker, deduped):
+        for extinf, url, result in executor.map(worker, deduped):
             checked_count += 1
             name = get_channel_name(extinf)
-            status = is_alive if is_alive == "KEEP" else ("OK  " if is_alive else "DEAD")
-            print(f"  [{checked_count}/{total}] {status} - {name}")
-            if is_alive:
-                alive_channels.append((extinf, url))
+            old = state.get(url, {"fails": 0, "seen_alive": False})
+            keep = False
 
-    print(f"\nStep 3: Writing {len(alive_channels)} live channels to {OUTPUT_FILE}...")
+            if result == "KEEP":
+                status, keep = "KEEP", True
+                new_state[url] = old
+            elif result:
+                status, keep = "OK  ", True
+                new_state[url] = {"fails": 0, "seen_alive": True}
+            else:
+                fails = old["fails"] + 1
+                if old["seen_alive"] and fails < FAIL_LIMIT:
+                    status, keep = f"WAIT ({fails}/{FAIL_LIMIT} fails, kept)", True
+                else:
+                    status = "DEAD"
+                new_state[url] = {"fails": fails, "seen_alive": old["seen_alive"]}
+
+            print(f"  [{checked_count}/{total}] {status} - {name}")
+            if keep:
+                final_channels.append((extinf, url))
+
+    # Only remember channels still in the playlist sources, and forget
+    # ones that are long dead, so the file does not grow forever.
+    new_state = {u: v for u, v in new_state.items()
+                 if v["seen_alive"] or v["fails"] < FAIL_LIMIT}
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(new_state, f, separators=(",", ":"), sort_keys=True)
+
+    print(f"\nStep 3: Writing {len(final_channels)} channels to {OUTPUT_FILE}...")
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         f.write("#EXTM3U\n")
-        for extinf, url in alive_channels:
+        for extinf, url in final_channels:
             f.write(extinf + "\n")
             f.write(url + "\n")
 
     print("\nDone!")
     print(f"  Started with: {len(all_channels)} channels")
     print(f"  After dedup:  {len(deduped)} channels")
-    print(f"  Final (live): {len(alive_channels)} channels")
+    print(f"  Final (kept): {len(final_channels)} channels")
 
 
 if __name__ == "__main__":
