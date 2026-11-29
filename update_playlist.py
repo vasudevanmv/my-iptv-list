@@ -54,11 +54,10 @@ FREE_TV = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
 # lists (Free-TV, country index) last.
 CATEGORY_RULES = [
     (MAL,         "Malayalam",   []),
-    (DOCUMENTARY, "Documentary", [("in", ENG)]),
-    (MOVIES,      "Movies Eng",      [("in", ENG)]),
-    (MOVIES,      "Movies Intl",      [("not_in", ENG)]),
+    (MOVIES,      "Movies",      []),
     (NEWS,        "News",        [("in", ENG)]),
-    (FREE_TV,     "Free TV",          []),
+    (DOCUMENTARY, "Documentary", [("in", ENG)]),
+    (FREE_TV,     None,          []),
     (COUNTRY_INDEX, None,        []),
 ]
 
@@ -82,9 +81,17 @@ ALWAYS_KEEP = [
     # "Another Channel Name",
 ]
 
+# ALWAYS_KEEP_CATEGORIES - every channel placed in one of these categories
+# is never tested and never removed. Use the category name exactly as it
+# appears in your player (the "Category Name" from CATEGORY_RULES).
+# Note: dead channels in these categories will also stay in the playlist.
+ALWAYS_KEEP_CATEGORIES = [
+    "Malayalam",
+]
+
 OUTPUT_FILE = "merged_cleaned.m3u"
 MAX_WORKERS = 10          # streams tested at the same time (higher = faster)
-TIMEOUT_SECONDS = 15       # slower than this = treated as dead (poor channels dropped)
+TIMEOUT_SECONDS = 8       # slower than this = treated as dead (poor channels dropped)
 ATTEMPTS = 2              # set to 2 to give failing streams a second chance (slower)
 
 # ---------------------------------------------------------------------
@@ -160,7 +167,16 @@ def check_stream_alive(url):
     return False
 
 
+def get_group_title(extinf_line):
+    match = re.search(r'group-title="([^"]*)"', extinf_line)
+    return match.group(1).strip().lower() if match else ""
+
+
 def is_always_keep(extinf, url):
+    group = get_group_title(extinf)
+    for category in ALWAYS_KEEP_CATEGORIES:
+        if category.strip() and category.strip().lower() == group:
+            return True
     name = get_channel_name(extinf).lower()
     for entry in ALWAYS_KEEP:
         entry = entry.strip()
